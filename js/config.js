@@ -11,6 +11,7 @@ export const config = {
     messagingSenderId: '252965941269',
     appId: '1:252965941269:web:022819e2cbd19d73d15e1c',
   },
-  // Adresse de l'utilisateur commun créé dans Firebase Authentication.
-  compteTroupe: '',
+  // Adresse de l'utilisateur commun créé dans Firebase Authentication. Elle est visible
+  // de tous : ne pas mettre d'adresse personnelle. Elle n'a pas besoin d'exister.
+  compteTroupe: 'troupe@bonitamari.firebaseapp.com',
 };
