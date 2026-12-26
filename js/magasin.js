@@ -54,14 +54,14 @@ function magasinLocal(cle = 'hecube-essai') {
   };
 }
 
-async function magasinFirebase({ firebase, compteTroupe, emulateur }) {
+async function magasinFirebase({ firebase, base = '(default)', compteTroupe, emulateur }) {
   const fb = await import('./firebase.js');
   const app = fb.initializeApp(firebase);
   const session = fb.getAuth(app);
   // Garde une copie sur l'appareil : le site reste lisible en coulisses sans réseau.
   const db = fb.initializeFirestore(app, {
     localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }),
-  });
+  }, base);
   if (emulateur) {
     fb.connectAuthEmulator(session, emulateur.auth, { disableWarnings: true });
     fb.connectFirestoreEmulator(db, emulateur.hote, emulateur.port);
