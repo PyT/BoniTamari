@@ -1,0 +1,4 @@
+node_modules/
+# Les données de la troupe et le texte ne vont jamais dans le dépôt.
+*.sauvegarde.json
+*.pdf

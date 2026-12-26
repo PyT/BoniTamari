@@ -1,0 +1,10 @@
+{
+  "name": "hecube",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "firebase": "esbuild outils/firebase.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=js/firebase.js"
+  },
+  "devDependencies": { "esbuild": "^0.25.0", "firebase": "13.5.1" }
+}
