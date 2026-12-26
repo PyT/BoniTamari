@@ -383,7 +383,7 @@ $('#connexion').addEventListener('submit', async (e) => {
 
 try {
   // Sans base ni mot de passe, le site en ligne reste fermé. Le mode essai ne marche qu'en local.
-  if (!config.firebase && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+  if (!(config.firebase && config.compteTroupe) && !['localhost', '127.0.0.1'].includes(location.hostname)) {
     $('#ferme').hidden = false;
     throw new Error('Firebase n’est pas encore configuré.');
   }

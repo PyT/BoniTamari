@@ -3,7 +3,14 @@
 // Ces valeurs ne sont pas secrètes : ce sont les règles (firestore.rules)
 // et le mot de passe de la troupe qui protègent les données.
 export const config = {
-  firebase: null,
+  firebase: {
+    apiKey: 'AIzaSyCj2vs-y10Qd-gJpsrvqL5tXCNLiybna_U',
+    authDomain: 'bonitamari.firebaseapp.com',
+    projectId: 'bonitamari',
+    storageBucket: 'bonitamari.firebasestorage.app',
+    messagingSenderId: '252965941269',
+    appId: '1:252965941269:web:022819e2cbd19d73d15e1c',
+  },
   // Adresse de l'utilisateur commun créé dans Firebase Authentication.
   compteTroupe: '',
 };
