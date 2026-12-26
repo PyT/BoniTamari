@@ -69,10 +69,10 @@ function annoncer(texte, erreur = false) {
 }
 
 // Prénom qui signe les modifications ; null tant qu'on ne l'a pas demandé sur cet appareil.
-let prenom = souvenir.lire('hecube-prenom');
+let prenom = souvenir.lire('bonitamari-prenom');
 function retenirPrenom(v) {
   prenom = v.trim();
-  souvenir.garder('hecube-prenom', prenom);
+  souvenir.garder('bonitamari-prenom', prenom);
   $('#prenom').value = prenom;
 }
 /** Demande le prénom avant la première modification. On peut passer. */
@@ -339,8 +339,8 @@ const actions = {
   },
   importer: (_, e) => { e.target.closest('dialog').close(); return importer(); },
   'choisir-fichier': () => $('#fichier').click(),
-  sauvegarder: () => telecharger(`hecube-${c.auj}.sauvegarde.json`, JSON.stringify({ format: 'hecube-1', le: c.auj, donnees: c.donnees }, null, 1), 'application/json'),
-  tableur: () => { const [nom, e, l] = tableur(c, $('#tableur').value); telecharger(`hecube-${nom}-${c.auj}.csv`, L.csv(e, l), 'text/csv;charset=utf-8'); },
+  sauvegarder: () => telecharger(`bonitamari-${c.auj}.sauvegarde.json`, JSON.stringify({ format: 'bonitamari-1', le: c.auj, donnees: c.donnees }, null, 1), 'application/json'),
+  tableur: () => { const [nom, e, l] = tableur(c, $('#tableur').value); telecharger(`bonitamari-${nom}-${c.auj}.csv`, L.csv(e, l), 'text/csv;charset=utf-8'); },
   sortir: () => magasin.deconnecter(),
 };
 

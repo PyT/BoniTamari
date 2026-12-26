@@ -19,7 +19,7 @@ export async function ouvrirMagasin(config) {
   return config.firebase ? magasinFirebase(config) : magasinLocal();
 }
 
-function magasinLocal(cle = 'hecube-essai') {
+function magasinLocal(cle = 'bonitamari-essai') {
   let etat = { donnees: {}, journal: [] };
   try {
     etat = JSON.parse(localStorage.getItem(cle)) ?? etat;

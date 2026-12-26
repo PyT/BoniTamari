@@ -59,7 +59,7 @@ export function infosPiece(c) {
     ['Prochain cours', prochain && majuscule(L.formater(prochain.id))],
     ['Représentations', periode(L.representations(c.donnees.cours)) || 'Dates à fixer'],
   ].filter(([, v]) => v);
-  return html`<h1>${p.titre || 'Hécube, pas Hécube'}</h1>${p.resume && html`<p class="resume">${p.resume}</p>`}
+  return html`<h1>${p.titre || 'Boni Tamari'}</h1>${p.resume && html`<p class="resume">${p.resume}</p>`}
     <dl class="infos">${infos.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
     <button class="clair" data-action="modifier" data-col="piece" data-id="piece">Modifier</button>`;
 }

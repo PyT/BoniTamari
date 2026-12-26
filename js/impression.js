@@ -71,7 +71,7 @@ export function documentImprime(c, type, id) {
     distribution: () => [distribution(c), scenes(c)],
     comedien: () => comedien(c, id),
   }[type]();
-  return html`<header><strong>${c.piece.titre || 'Hécube, pas Hécube'}</strong><span>Imprimé le ${L.formater(c.auj, { day: 'numeric', month: 'long', year: 'numeric' })}</span></header>${corps}`;
+  return html`<header><strong>${c.piece.titre || 'Boni Tamari'}</strong><span>Imprimé le ${L.formater(c.auj, { day: 'numeric', month: 'long', year: 'numeric' })}</span></header>${corps}`;
 }
 export const orientation = (type) => DOCUMENTS.find((d) => d[0] === type)[2];
 

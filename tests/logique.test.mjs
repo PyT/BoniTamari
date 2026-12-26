@@ -83,6 +83,6 @@ test('CSV sûr et lisible par Excel', () => {
 });
 test('refuse une sauvegarde abîmée', () => {
   assert.throws(() => L.lireSauvegarde('nope'), /pas une sauvegarde/);
-  assert.throws(() => L.lireSauvegarde('{"format":"hecube-1","donnees":{"scenes":[{"id":"../x"}]}}'), /abîmée/);
-  assert.equal(L.lireSauvegarde('{"format":"hecube-1","donnees":{}}').scenes.length, 0);
+  assert.throws(() => L.lireSauvegarde('{"format":"bonitamari-1","donnees":{"scenes":[{"id":"../x"}]}}'), /abîmée/);
+  assert.equal(L.lireSauvegarde('{"format":"bonitamari-1","donnees":{}}').scenes.length, 0);
 });

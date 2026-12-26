@@ -208,7 +208,7 @@ export function lireSauvegarde(texte) {
   } catch {
     throw new Error('Ce fichier n’est pas une sauvegarde du site.');
   }
-  if (brut?.format !== 'hecube-1' || typeof brut.donnees !== 'object' || !brut.donnees) {
+  if (brut?.format !== 'bonitamari-1' || typeof brut.donnees !== 'object' || !brut.donnees) {
     throw new Error('Ce fichier n’est pas une sauvegarde du site.');
   }
   const r = {};
