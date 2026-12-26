@@ -1,12 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Seul l'utilisateur commun de la troupe lit et modifie. Remplacer la valeur
-    // par son « User UID » (Authentication > Users). Ne pas se contenter de
+    // Seul l'utilisateur commun de la troupe lit et modifie. La valeur est
+    // son « User UID » (Authentication > Users). Ne pas se contenter de
     // « request.auth != null » : n'importe qui peut créer un compte par
     // l'API publique de Firebase.
     function troupe() {
-      return request.auth != null && request.auth.uid == 'UID_DE_LA_TROUPE';
+      return request.auth != null && request.auth.uid == 'OEHvqUd1KoY4kaPyIXTapfMtWWB2';
     }
     match /{collection}/{id} {
       allow read: if troupe() && collection in

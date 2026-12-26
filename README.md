@@ -7,7 +7,7 @@ Une page pour préparer la pièce : distribution, scènes, simulateur de répét
 ## Mettre en ligne
 
 1. Dans Firebase, créez une base Firestore en mode production et un utilisateur commun (Authentication, e-mail et mot de passe).
-2. Dans `firestore.rules`, remplacez `UID_DE_LA_TROUPE` par le « User UID » de cet utilisateur, puis collez le fichier dans Firestore, onglet « Rules », et publiez.
+2. Dans `firestore.rules`, vérifiez que l'UID est bien le « User UID » de cet utilisateur, puis collez le fichier dans Firestore, onglet « Rules », et publiez.
 3. Dans `js/config.js`, collez `firebaseConfig` et l'e-mail de l'utilisateur commun. Ces valeurs ne sont pas secrètes, le mot de passe l'est.
 4. Dans GitHub, « Settings », « Pages » : déployez la branche `main`, dossier racine.
 5. Dans Firebase, Authentication, « Settings », « Authorized domains » : ajoutez `<compte>.github.io`.
