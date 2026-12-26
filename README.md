@@ -11,7 +11,7 @@ Une page pour préparer la pièce : distribution, scènes, simulateur de répét
 3. Dans `js/config.js`, collez `firebaseConfig`, le nom de la base et l'e-mail de l'utilisateur commun. Ces valeurs ne sont pas secrètes, le mot de passe l'est.
 4. Dans GitHub, « Settings », « Pages » : déployez la branche `main`, dossier racine.
 5. Dans Firebase, Authentication, « Settings », « Authorized domains » : ajoutez `<compte>.github.io`.
-6. Ouvrez le site, connectez-vous et importez le fichier de départ.
+6. Ouvrez le site et connectez-vous. Si la base est vide, le site propose d'importer une sauvegarde.
 
 Tant que `firebase` vaut `null`, le site en ligne reste fermé. En local, il passe en mode essai : les données restent dans le navigateur.
 

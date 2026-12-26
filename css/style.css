@@ -194,7 +194,7 @@ small { display: block; font-size: 15px; color: var(--doux); margin: -4px 0 6px;
 fieldset { border: 0; padding: 0; min-width: 0; }
 .choix { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .case em { color: var(--vif); font-style: normal; font-weight: 600; font-size: 15px; }
-#formulaire input:not([type=checkbox]), #formulaire textarea, #formulaire select { background: #fff; }
+#signature input, #formulaire input:not([type=checkbox]), #formulaire textarea, #formulaire select { background: #fff; }
 dialog .erreur { color: var(--vif); font-weight: 600; }
 .journal li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--trait); }
 .journal span { display: block; font-size: 15px; }

@@ -68,9 +68,31 @@ function annoncer(texte, erreur = false) {
   minuterie = setTimeout(() => { m.hidePopover(); }, erreur ? 9000 : 4000);
 }
 
+// Prénom qui signe les modifications ; null tant qu'on ne l'a pas demandé sur cet appareil.
+let prenom = souvenir.lire('hecube-prenom');
+function retenirPrenom(v) {
+  prenom = v.trim();
+  souvenir.garder('hecube-prenom', prenom);
+  $('#prenom').value = prenom;
+}
+/** Demande le prénom avant la première modification. On peut passer. */
+function demanderPrenom() {
+  if (prenom !== null) return undefined;
+  const d = $('#signature');
+  d.innerHTML = html`<form method="dialog"><h2>Qui êtes-vous ?</h2><p>Votre prénom signera vos modifications. Il ne sera demandé qu’une fois sur cet appareil.</p>
+    <div class="champ"><label for="signe">Votre prénom</label><input id="signe" list="prenoms" maxlength="40" autocomplete="given-name"></div><datalist id="prenoms">${c.donnees.comediens.map((x) => html`<option value="${x.nom}"></option>`)}</datalist>
+    <div class="actions"><button class="plein" value="ok">Enregistrer</button><button value="passer" formnovalidate>Passer</button></div></form>`.toString();
+  d.returnValue = '';
+  d.showModal();
+  return new Promise((fini) => {
+    d.addEventListener('close', () => { retenirPrenom(d.returnValue === 'ok' ? $('#signe').value : ''); fini(); }, { once: true });
+  });
+}
+
 async function ecrire(operations, texte = 'Enregistré') {
+  await demanderPrenom();
   try {
-    const r = await magasin.ecrire(operations, souvenir.lire('hecube-prenom') ?? '');
+    const r = await magasin.ecrire(operations, prenom);
     annoncer(r === 'attente' ? 'Pas de réseau : la modification partira dès son retour. Gardez la page ouverte.' : texte);
     return true;
   } catch (e) {
@@ -331,7 +353,7 @@ document.addEventListener('change', (e) => {
   else if (e.target.id === 'cours-cible') c.coursCible = e.target.value;
   else if (e.target.id === 'doc-type') ouvrirApercu(e.target.value);
   else if (e.target.id === 'doc-qui') ouvrirApercu('comedien', e.target.value);
-  else if (e.target.id === 'prenom') souvenir.garder('hecube-prenom', e.target.value.trim());
+  else if (e.target.id === 'prenom') retenirPrenom(e.target.value);
   else if (e.target.id === 'fichier') { lireFichier(e.target.files[0]); e.target.value = ''; } else if (dialogue.contains(e.target)) montrerChamps();
 });
 dialogue.addEventListener('submit', (e) => { e.preventDefault(); enregistrerFormulaire(); });
@@ -360,7 +382,7 @@ document.addEventListener('visibilitychange', () => { const j = L.aujourdhui(); 
 // ---------- Démarrage ----------
 $('#menu div').innerHTML = html`${V.PARTIES.map(([id, t]) => html`<a href="#${id}">${t}</a>`)}`.toString();
 $('#tableur').innerHTML = html`${TABLEURS.map(([id, t]) => html`<option value="${id}">${t}</option>`)}`.toString();
-$('#prenom').value = souvenir.lire('hecube-prenom') ?? '';
+$('#prenom').value = prenom ?? '';
 
 $('#connexion').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -369,8 +391,6 @@ $('#connexion').addEventListener('submit', async (e) => {
   b.disabled = true;
   erreur.hidden = true;
   try {
-    const prenom = $('#prenom-connexion').value.trim();
-    if (prenom) { souvenir.garder('hecube-prenom', prenom); $('#prenom').value = prenom; }
     await magasin.connecter($('#motdepasse').value);
     $('#motdepasse').value = '';
   } catch (x) {
