@@ -10,6 +10,7 @@ const pluriel = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}
 const averifier = (d) => (d.aVerifier ? html` <span class="averifier">À vérifier</span>` : '');
 const estompe = (c, ids) => (c.focus && !(ids ?? []).includes(c.focus) ? 'estompe' : '');
 
+const nomsPersonnages = (c, ids, scene) => c.donnees.comediens.filter((d) => ids.includes(d.id)).flatMap((d) => L.personnagesDe(scene, d)).join(', ');
 export const nomsComediens = (c, ids) => (ids ?? []).map((id) => c.comedien(id)?.nom).filter(Boolean).join(', ');
 export const nomsScenes = (c, ids) => {
   const liste = c.donnees.scenes.filter((s) => (ids ?? []).includes(s.id));
@@ -69,16 +70,22 @@ export function scenes(c) {
   const { comediens, scenes: l } = c.donnees;
   if (!l.length) return html`${tete(c, 'scenes')}${vide('Aucune scène.')}${ajouter(c, 'scenes', 'scenes', 'Ajouter une scène')}`;
   const rep = L.repetitions(c.donnees.cours, c.auj);
-  return html`${tete(c, 'scenes', 'Case pleine : le comédien parle. Case vide cerclée : il est en scène sans parler.')}
-    <div class="defile"><table class="grille"><thead><tr><th scope="col">Comédien</th>${l.map((s) => html`<th scope="col"><abbr title="${s.nom}">${s.court}</abbr></th>`)}</tr></thead>
-    <tbody>${comediens.map((d) => html`<tr class="${estompe(c, [d.id])}"><th scope="row">${d.nom}</th>${l.map((s) => {
-      const parle = s.parlent?.includes(d.id);
-      const muet = !parle && s.muets?.includes(d.id);
+  const perso = c.parPersonnage;
+  // Une ligne par comédien, ou une par personnage.
+  const rangs = perso ? comediens.flatMap((d) => (d.personnages ?? []).map((p) => ({ d, p }))) : comediens.map((d) => ({ d }));
+  const choix = (id, texte, actif) => html`<button data-action="scenes-par" data-id="${id}" aria-pressed="${String(actif)}">${texte}</button>`;
+  return html`${tete(c, 'scenes', `Case pleine : le ${perso ? 'personnage' : 'comédien'} parle. Case vide cerclée : il est en scène sans parler.`)}
+    <div class="bascule" role="group" aria-label="Afficher par">${choix('comediens', 'Comédiens', !perso)}${choix('personnages', 'Personnages', perso)}</div>
+    <div class="defile"><table class="grille ${perso ? 'large' : ''}"><thead><tr><th scope="col">${perso ? 'Personnage' : 'Comédien'}</th>${l.map((s) => html`<th scope="col"><abbr title="${s.nom}">${s.court}</abbr></th>`)}</tr></thead>
+    <tbody>${rangs.map(({ d, p }) => html`<tr class="${estompe(c, [d.id])}"><th scope="row">${p ?? d.nom}</th>${l.map((s) => {
+      const ici = !p || L.personnagesDe(s, d).includes(p);
+      const parle = ici && s.parlent?.includes(d.id);
+      const muet = ici && !parle && s.muets?.includes(d.id);
       return html`<td>${(parle || muet) && html`<span role="img" class="${parle ? 'parle' : 'muet'}" aria-label="${parle ? 'parle' : 'présent sans parler'}"></span>`}</td>`;
     })}</tr>`)}</tbody></table></div>
     <div class="liste">${l.map((s, i) => html`<article class="scene ${estompe(c, L.necessaires(s))}">
       <h3>${s.nom}${s.titre && html` <span class="titre">${s.titre}</span>`}${averifier(s)}</h3>
-      <div>${s.resume && html`<p>${s.resume}</p>`}<p>${nomsComediens(c, L.necessaires(s)) || 'Distribution à compléter'}</p>${s.note && html`<p class="note">${s.note}</p>`}</div>
+      <div>${s.resume && html`<p>${s.resume}</p>`}<p>${(perso ? nomsPersonnages : nomsComediens)(c, L.necessaires(s), s) || 'Distribution à compléter'}</p>${s.note && html`<p class="note">${s.note}</p>`}</div>
       <p class="doux">${[s.page && `Page ${s.page}`, s.duree && `${s.duree} min`, rep[s.id] ? `Répétée ${rep[s.id].nombre} fois, dernière le ${L.formater(rep[s.id].derniere, { day: 'numeric', month: 'long' })}` : 'Jamais répétée'].filter(Boolean).join(' · ')}</p>
       ${outils(c, 'scenes', 'scenes', s, i, l.length)}</article>`)}</div>
     ${ajouter(c, 'scenes', 'scenes', 'Ajouter une scène')}`;

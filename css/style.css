@@ -97,6 +97,10 @@ tbody th { font-weight: 700; }
 .grille { min-width: 780px; table-layout: fixed; font-size: 15px; }
 .grille th:first-child { width: 120px; }
 .grille thead th:not(:first-child) { text-align: center; padding: 6px 0; color: var(--encre); }
+.grille.large th:first-child { width: 170px; }
+.bascule { display: inline-flex; margin-bottom: 24px; }
+.bascule button + button { margin-left: -2px; }
+.bascule button[aria-pressed=true] { background: var(--encre); border-color: var(--encre); color: var(--fond); }
 .grille abbr { text-decoration: none; }
 .grille tbody th { font-weight: 600; padding: 5px 0; }
 .grille td { padding: 4px 2px; }

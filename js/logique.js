@@ -144,6 +144,20 @@ export function conduiteParScene(scenes, conduite) {
   }));
 }
 
+/** Personnages d'un comédien dans une scène. Tous les siens si la scène ne le précise pas. */
+export function personnagesDe(scene, comedien) {
+  const tous = comedien.personnages ?? [];
+  const ici = tous.filter((p) => scene.personnages?.includes(p));
+  return ici.length ? ici : tous;
+}
+/** Scènes à corriger quand un personnage, et un seul, change de nom chez un comédien. */
+export function renommer(scenes, avant = [], apres = []) {
+  const ecarts = avant.map((p, i) => i).filter((i) => avant[i] !== apres[i]);
+  if (avant.length !== apres.length || ecarts.length !== 1) return [];
+  const [ancien, nouveau] = [avant[ecarts[0]], apres[ecarts[0]]];
+  return scenes.filter((s) => s.personnages?.includes(ancien)).map((s) => ({ ...s, personnages: s.personnages.map((p) => (p === ancien ? nouveau : p)) }));
+}
+
 /** Texte CSV pour Excel français : point-virgule, et pas de formule exécutable. */
 export function csv(entetes, lignes) {
   const cellule = (v) => {

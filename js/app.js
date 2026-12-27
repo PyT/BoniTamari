@@ -16,7 +16,7 @@ const souvenir = {
 
 const c = {
   donnees: Object.fromEntries(L.COLLECTIONS.map((x) => [x, []])), journal: [], piece: {},
-  auj: L.aujourdhui(), jour: '', mois: '', presents: null, avecMuets: true, coursCible: '', focus: null, edition: null,
+  auj: L.aujourdhui(), jour: '', mois: '', presents: null, avecMuets: true, coursCible: '', focus: null, edition: null, parPersonnage: souvenir.lire('scenes-par') === 'personnages',
   comedien: (id) => c.donnees.comediens.find((d) => d.id === id),
 };
 c.jour = c.auj;
@@ -135,6 +135,7 @@ function champ(def, v, d) {
     case 'long': return boite(html`<textarea id="${id}" name="${def.nom}" rows="4" aria-describedby="${lien}">${v}</textarea>`);
     case 'liste': return boite(html`<textarea id="${id}" name="${def.nom}" rows="3" aria-describedby="${lien}">${(v ?? []).join('\n')}</textarea>`);
     case 'choix': return boite(html`<select id="${id}" name="${def.nom}">${def.options.map(([cle, t]) => html`<option value="${cle}" ${String(v ?? '') === cle ? 'selected' : ''}>${t}</option>`)}</select>`);
+    case 'personnages': return boite(cases(c.donnees.comediens.flatMap((x) => x.personnages ?? []).map((p) => ({ id: p })), (x) => x.id), true);
     case 'comediens': return boite(cases(c.donnees.comediens, (x) => x.nom), true);
     case 'scenes': return boite(cases(c.donnees.scenes, (x) => (d.proposees?.includes(x.id) ? html`${x.nom} <em>jouable</em>` : x.nom)), true);
     case 'case': return html`<label class="case seule" data-champ="${def.nom}"><input type="checkbox" name="${def.nom}" ${v ? 'checked' : ''}> ${def.titre}</label>`;
@@ -149,10 +150,10 @@ function lireFormulaire() {
   for (const def of SCHEMAS[formulaire.col].champs) {
     const brut = saisie.get(def.nom);
     d[def.nom] = {
-      comediens: () => saisie.getAll(def.nom), scenes: () => saisie.getAll(def.nom), case: () => brut !== null,
+      comediens: () => saisie.getAll(def.nom), scenes: () => saisie.getAll(def.nom), personnages: () => saisie.getAll(def.nom), case: () => brut !== null,
       liste: () => String(brut).split('\n').map((x) => x.trim()).filter(Boolean),
       nombre: () => (brut === '' ? null : Number(brut)),
-    }[def.type]?.() ?? (['comediens', 'scenes', 'case', 'liste', 'nombre'].includes(def.type) ? null : String(brut ?? '').trim());
+    }[def.type]?.() ?? (['comediens', 'scenes', 'personnages', 'case', 'liste', 'nombre'].includes(def.type) ? null : String(brut ?? '').trim());
   }
   return d;
 }
@@ -202,8 +203,10 @@ async function enregistrerFormulaire() {
   const fini = { ...base, ...d, id };
   for (const def of SCHEMAS[col].champs) if (def.si && !def.si(d)) delete fini[def.nom];
   if (col !== 'piece' && col !== 'cours') fini.ordre ??= Math.max(0, ...c.donnees[col].map((x) => x.ordre ?? 0)) + 1;
+  // Un personnage renommé garde ses scènes.
+  const suites = col === 'comediens' ? L.renommer(c.donnees.scenes, base?.personnages, fini.personnages).map((s) => ({ col: 'scenes', id: s.id, donnees: s })) : [];
   dialogue.close();
-  if (!await ecrire([{ col, id, donnees: fini }])) {
+  if (!await ecrire([{ col, id, donnees: fini }, ...suites])) {
     // Rouvre avec la saisie pour ne rien perdre.
     ouvrirFormulaire(col, id, fini);
   }
@@ -403,6 +406,7 @@ const actions = {
   present: ({ id }) => { c.presents = c.presents.includes(id) ? c.presents.filter((x) => x !== id) : [...c.presents, id]; dessiner('repeter'); },
   tous: () => { c.presents = c.donnees.comediens.map((d) => d.id); dessiner('repeter'); },
   personne: () => { c.presents = []; dessiner('repeter'); },
+  'scenes-par': ({ id }) => { c.parPersonnage = id === 'personnages'; souvenir.garder('scenes-par', id); dessiner('scenes'); },
   muets: () => { c.avecMuets = !c.avecMuets; dessiner('repeter'); },
   reporter: () => {
     const iso = $('#cours-cible').value;

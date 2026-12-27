@@ -74,6 +74,14 @@ test('ignore les anciennes listes d’une sauvegarde', () => {
   assert.deepEqual(r.accessoires.map((d) => d.id), ['s']);
   assert.equal(r.decors, undefined);
 });
+test('personnages d’une scène', () => {
+  const d = { personnages: ['A', 'B'] };
+  assert.deepEqual(L.personnagesDe({ personnages: ['B', 'C'] }, d), ['B']);
+  assert.deepEqual(L.personnagesDe({}, d), ['A', 'B']);
+  const l = [{ id: 's', personnages: ['A', 'C'] }, { id: 't', personnages: ['C'] }];
+  assert.deepEqual(L.renommer(l, ['A', 'B'], ['Z', 'B']), [{ id: 's', personnages: ['Z', 'C'] }]);
+  assert.deepEqual(L.renommer(l, ['A', 'B'], ['B']), []);
+});
 test('CSV sûr et lisible par Excel', () => {
   assert.equal(L.csv(['a', 'b'], [['x;y', '=1+1'], ['d"e', null]]), '\uFEFFa;b\r\n"x;y";\'=1+1\r\n"d""e";');
 });

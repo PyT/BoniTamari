@@ -36,6 +36,7 @@ export const SCHEMAS = {
       { nom: 'duree', titre: 'Durée en minutes', type: 'nombre' },
       { nom: 'parlent', titre: 'Comédiens qui parlent', type: 'comediens' },
       { nom: 'muets', titre: 'Présents sans parler', type: 'comediens' },
+      { nom: 'personnages', titre: 'Personnages', type: 'personnages', aide: 'Ceux des comédiens cochés au-dessus. Sans choix, tous les personnages du comédien s’affichent.' },
       { nom: 'groupe', titre: 'Groupe qui peut jouer incomplet', type: 'comediens', aide: 'Par exemple le chœur' },
       { nom: 'groupeMin', titre: 'Minimum de présents dans ce groupe', type: 'nombre', aide: 'Vide : tout le groupe est nécessaire' },
       { nom: 'note', titre: 'Question ou remarque', type: 'long' },
