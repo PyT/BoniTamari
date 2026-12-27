@@ -1,6 +1,6 @@
 // Règles du site, sans affichage ni base de données, pour pouvoir les tester.
 
-export const COLLECTIONS = ['piece', 'comediens', 'scenes', 'cours', 'accessoires', 'decors', 'conduite'];
+export const COLLECTIONS = ['piece', 'comediens', 'scenes', 'cours', 'accessoires', 'conduite'];
 
 export const parOrdre = (a, b) => (a.ordre ?? 0) - (b.ordre ?? 0) || String(a.id).localeCompare(String(b.id));
 
@@ -130,64 +130,18 @@ export function grilleDuMois(annee, mois) {
   return Array.from({ length: cases.length / 7 }, (_, i) => cases.slice(i * 7, i * 7 + 7));
 }
 
-export const TRANSITIONS = ['noir', 'enchainement'];
+/** Parties en texte libre. Accessoires : un texte par scène. Conduite : un par scène et par moment. */
+export const TEXTES = ['accessoires', 'conduite'];
+export const MOMENTS = [['debut', 'Début'], ['pendant', 'Pendant'], ['fin', 'Fin']];
+export const estTexte = (d) => typeof d?.texte === 'string' && typeof d.scene === 'string';
+export const idConduite = (scene, moment) => `${scene}-${moment}`;
 
-/** Conduite dans l'ordre du spectacle : pour chaque scène, ses lignes puis sa transition. */
-export function conduiteParScene(scenes, lignes) {
-  return [...scenes].sort(parOrdre).map((scene) => {
-    const siennes = lignes.filter((l) => l.scene === scene.id).sort(parOrdre);
-    return {
-      scene,
-      lignes: siennes.filter((l) => !TRANSITIONS.includes(l.type)),
-      transitions: siennes.filter((l) => TRANSITIONS.includes(l.type)),
-    };
-  });
-}
-
-/**
- * Incohérences d'entrées et de sorties. Après un noir, chacun a pu se placer
- * ou sortir sans que ce soit une ligne : sa position redevient inconnue.
- */
-export function incoherences(scenes, lignes) {
-  const r = [];
-  const etat = new Map(); // id -> { enScene: true | false | undefined, cote, rang }
-  let rang = 0;
-  const voir = (id) => etat.get(id) ?? { enScene: etat.has('*') ? undefined : false };
-  for (const bloc of conduiteParScene(scenes, lignes)) {
-    for (const l of bloc.lignes) {
-      rang++;
-      for (const id of l.qui ?? []) {
-        const e = voir(id);
-        if (l.type === 'sortie') {
-          if (e.enScene === false) r.push({ ligne: l.id, comedien: id, probleme: 'sort sans être entré' });
-          etat.set(id, { enScene: false, cote: l.cote, rang });
-        } else if (l.type === 'entree') {
-          if (e.enScene === true) r.push({ ligne: l.id, comedien: id, probleme: 'entre alors qu’il est déjà en scène' });
-          const opposes = [e.cote, l.cote].sort().join() === 'cour,jardin';
-          if (opposes && rang - e.rang <= 2) {
-            r.push({ ligne: l.id, comedien: id, probleme: `vient de sortir à ${e.cote} et rentre à ${l.cote}` });
-          }
-          etat.set(id, { enScene: true, cote: l.cote, rang });
-        } else if (!e.enScene) {
-          // Qui agit est en scène, même si son entrée n'est pas notée.
-          etat.set(id, { enScene: true, rang });
-        }
-      }
-    }
-    if (bloc.transitions.some((t) => t.type === 'noir')) {
-      etat.clear();
-      etat.set('*', {});
-    }
-  }
-  return r;
-}
-
-/** Numéros affichés de la conduite, recalculés à chaque changement. */
-export function numeroter(scenes, lignes) {
-  const r = {};
-  let n = 0;
-  for (const b of conduiteParScene(scenes, lignes)) for (const l of [...b.lignes, ...b.transitions]) r[l.id] = ++n;
-  return r;
+/** Conduite dans l'ordre du spectacle : pour chaque scène, ses textes dans l'ordre des moments. */
+export function conduiteParScene(scenes, conduite) {
+  return [...scenes].sort(parOrdre).map((scene) => ({
+    scene,
+    textes: MOMENTS.map(([moment, titre]) => ({ moment, titre, texte: conduite.find((d) => d.scene === scene.id && d.moment === moment)?.texte })).filter((x) => x.texte),
+  }));
 }
 
 /** Texte CSV pour Excel français : point-virgule, et pas de formule exécutable. */
@@ -217,7 +171,8 @@ export function lireSauvegarde(texte) {
     if (!Array.isArray(liste) || liste.some((d) => !d || typeof d.id !== 'string' || !/^[\w-]{1,60}$/.test(d.id))) {
       throw new Error(`La partie « ${col} » de la sauvegarde est abîmée.`);
     }
-    r[col] = liste;
+    // Une ancienne sauvegarde peut contenir les listes d'avant le texte libre.
+    r[col] = TEXTES.includes(col) ? liste.filter(estTexte) : liste;
   }
   return r;
 }

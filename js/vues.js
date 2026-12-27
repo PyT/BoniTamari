@@ -1,20 +1,12 @@
 // Affichage de chaque partie. Chaque fonction reçoit le contexte et rend du HTML.
 import { html } from './html.js';
 import * as L from './logique.js';
-import { COTES, ETATS, PLACES, POSITIONS, TYPES, libelle } from './schemas.js';
+import { versHtml, lignes, cite } from './texte.js';
 
-export const PARTIES = [['piece', 'La pièce'], ['distribution', 'Distribution'], ['scenes', 'Scènes'], ['repeter', 'Répéter'], ['calendrier', 'Calendrier'], ['accessoires', 'Accessoires'], ['decors', 'Décors'], ['conduite', 'Conduite']];
+export const PARTIES = [['piece', 'La pièce'], ['distribution', 'Distribution'], ['scenes', 'Scènes'], ['repeter', 'Répéter'], ['calendrier', 'Calendrier'], ['accessoires', 'Accessoires'], ['conduite', 'Conduite']];
 
 const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const pluriel = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`;
-const fleche = (sens) => html`<svg aria-hidden="true" width="18" height="12" viewBox="0 0 18 12"><path d="${sens === 'jardin' ? 'M17 6H2M7 1 2 6l5 5' : 'M1 6h15M11 1l5 5-5 5'}" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>`;
-export function cote(valeur, options = COTES) {
-  const t = libelle(options, valeur);
-  if (valeur === 'jardin') return html`<span class="cote jardin">${fleche('jardin')}${t}</span>`;
-  if (valeur === 'cour') return html`<span class="cote cour">${t}${fleche('cour')}</span>`;
-  return html`<span class="${valeur ? '' : 'vide'}">${t}</span>`;
-}
-const etiquette = (e) => html`<span class="etiquette ${e}">${libelle(ETATS, e)}</span>`;
 const averifier = (d) => (d.aVerifier ? html` <span class="averifier">À vérifier</span>` : '');
 const estompe = (c, ids) => (c.focus && !(ids ?? []).includes(c.focus) ? 'estompe' : '');
 
@@ -154,49 +146,29 @@ export function calendrier(c) {
     <tbody>${passes.map((f) => html`<tr class="${estompe(c, f.presents)}"><th scope="row"><button class="lien" data-action="cours" data-id="${f.id}">${majuscule(L.formater(f.id, { day: 'numeric', month: 'long', year: 'numeric' }))}</button></th><td>${scenesEnClair(c, f.scenes)}</td><td>${nomsComediens(c, f.presents)}</td><td class="lignes">${f.notes}</td></tr>`)}</tbody></table></div>` : vide('Aucun cours noté pour l’instant. Touchez un jour passé pour écrire ce que vous avez répété.')}`;
 }
 
+/** Un texte libre ; il s'estompe si l'on suit quelqu'un qu'il ne cite pas. */
+function bloc(c, texte) {
+  const nom = c.comedien(c.focus)?.nom;
+  return html`<div class="texte ${nom && !lignes(texte).some((l) => cite(l, nom)) ? 'estompe' : ''}">${versHtml(texte, nom)}</div>`;
+}
+const enTete = (c, id, intro, plus = '') => html`<div class="tete"><div><h2>${PARTIES.find((p) => p[0] === id)[1]}</h2><p class="doux">${intro}</p></div>
+  <div class="actions">${plus}<button data-action="imprimer" data-id="${id}">Imprimer</button></div></div>`;
+const nomScene = (s) => html`<h3>${s.nom}${s.titre && html` <span class="titre">${s.titre}</span>`}</h3>`;
+
 export function accessoires(c) {
-  const l = c.donnees.accessoires;
-  return html`${tete(c, 'accessoires')}${l.length ? html`<div class="defile"><table><thead><tr><th scope="col">Accessoire</th><th scope="col">Scènes</th><th scope="col">Qui</th><th scope="col">Place au début</th><th scope="col">État</th></tr></thead>
-    <tbody>${l.map((d, i) => html`<tr class="${estompe(c, d.qui)}"><th scope="row">${d.nom}${averifier(d)}${d.notes && html`<span class="doux sous">${d.notes}</span>`}${outils(c, 'accessoires', 'accessoires', d, i, l.length)}</th><td>${nomsScenes(c, d.scenes)}</td><td>${nomsComediens(c, d.qui)}</td><td>${cote(d.place, PLACES)}</td><td>${etiquette(d.etat || 'trouver')}</td></tr>`)}</tbody></table></div>` : vide('Aucun accessoire.')}
-    ${ajouter(c, 'accessoires', 'accessoires', 'Ajouter un accessoire')}`;
-}
-
-export function decors(c) {
-  const l = c.donnees.decors;
-  const noirs = L.conduiteParScene(c.donnees.scenes, c.donnees.conduite).flatMap((b) => b.transitions.filter((t) => t.sortent?.length || t.entrent?.length).map((t) => ({ t, scene: b.scene })));
-  return html`${tete(c, 'decors')}${l.length ? html`<div class="defile"><table><thead><tr><th scope="col">Élément</th><th scope="col">Scènes</th><th scope="col">Position</th></tr></thead>
-    <tbody>${l.map((d, i) => html`<tr><th scope="row">${d.nom}${averifier(d)}${d.notes && html`<span class="doux sous">${d.notes}</span>`}${outils(c, 'decors', 'decors', d, i, l.length)}</th><td>${nomsScenes(c, d.scenes)}</td><td>${cote(d.position, POSITIONS)}</td></tr>`)}</tbody></table></div>` : vide('Aucun décor.')}
-    ${noirs.length > 0 && html`<h3 class="espace">Changements entre les scènes</h3>${noirs.map(({ t, scene }) => blocTransition(c, t, scene, false))}`}
-    ${ajouter(c, 'decors', 'decors', 'Ajouter un élément')}`;
-}
-
-export function sceneSuivante(c, scene) {
-  return c.donnees.scenes[c.donnees.scenes.findIndex((s) => s.id === scene.id) + 1];
-}
-export function titreTransition(c, t, scene) {
-  const suite = sceneSuivante(c, scene);
-  const vers = suite ? `, de ${scene.nom} à ${suite.nom}` : ' final';
-  return t.type === 'noir' ? `Noir${suite && t.duree ? `, ${t.duree} secondes` : ''}${vers}` : `Enchaînement sans noir${vers}`;
-}
-function blocTransition(c, t, scene, avecOutils = true) {
-  const col = (titre, v) => (v?.length ? html`<div><p class="doux">${titre}</p>${v.map((x) => html`<p class="fort">${x}</p>`)}</div>` : '');
-  return html`<div class="noir"><h4>${titreTransition(c, t, scene)}${averifier(t)}</h4>
-    <div class="colonnes">${col('Repère', t.repere && [t.repere])}${col('Sort', t.sortent)}${col('Entre', t.entrent)}${col('Se met en place', t.place)}${col('Musique', t.musique && [t.musique])}${col('Repère de fin', t.repereFin && [t.repereFin])}</div>
-    ${avecOutils && outils(c, 'conduite', 'conduite', { ...t, nom: 'ce noir' }, 0, 1)}</div>`;
+  const { scenes: ls, accessoires: la } = c.donnees;
+  return html`${enTete(c, 'accessoires', 'Un texte libre par scène.')}${ls.length ? ls.map((s) => {
+    const texte = la.find((a) => a.scene === s.id)?.texte;
+    return html`<article class="libre">${nomScene(s)}<div>${texte ? bloc(c, texte) : ''}</div>
+      <button data-action="rediger" data-col="accessoires" data-id="${s.id}" aria-label="${texte ? 'Modifier' : 'Ajouter'}, accessoires, ${s.nom}">${texte ? 'Modifier' : 'Ajouter'}</button></article>`;
+  }) : vide('Ajoutez d’abord une scène.')}`;
 }
 
 export function conduite(c) {
   const { scenes: ls, conduite: lc } = c.donnees;
-  const alertes = L.incoherences(ls, lc);
-  const no = L.numeroter(ls, lc);
-  const edite = c.edition === 'conduite';
-  return html`${tete(c, 'conduite', 'Vu du public, jardin est à gauche et cour à droite.')}
-    ${alertes.length > 0 && html`<p class="alerte">${pluriel(alertes.length, 'point')} à regarder dans les entrées et sorties, ${alertes.length > 1 ? 'signalés' : 'signalé'} plus bas.</p>`}
-    ${L.conduiteParScene(ls, lc).map(({ scene, lignes, transitions }) => html`<section class="bloc"><h3>${scene.nom}${scene.titre && html` <span class="titre">${scene.titre}</span>`}</h3>
-      ${lignes.length ? html`<div class="defile"><table class="conduite"><thead><tr><th scope="col">N°</th><th scope="col">Repère</th><th scope="col">Action</th><th scope="col">Qui</th><th scope="col">Côté</th></tr></thead>
-      <tbody>${lignes.map((d, i) => html`<tr class="${estompe(c, d.qui)}"><th scope="row">${no[d.id]}</th><td>${d.repere}</td><td><span class="fort">${d.action || libelle(TYPES, d.type)}</span>${averifier(d)}
-        ${alertes.filter((a) => a.ligne === d.id).map((a) => html`<span class="alerte sous">${c.comedien(a.comedien)?.nom} ${a.probleme}</span>`)}${outils(c, 'conduite', 'conduite', d, i, lignes.length)}</td><td>${nomsComediens(c, d.qui)}</td><td>${d.type === 'musique' ? 'Musique' : cote(d.cote)}</td></tr>`)}</tbody></table></div>` : vide('Aucune ligne.')}
-      ${edite && html`<button data-action="ajouter" data-col="conduite" data-plus="${scene.id}">Ajouter une ligne</button>`}
-      ${transitions.length ? transitions.map((t) => blocTransition(c, t, scene)) : html`<p class="transition doux">${sceneSuivante(c, scene) ? 'Passage à la scène suivante : à définir' : 'Fin du spectacle : à définir'}${edite && html` <button data-action="ajouter" data-col="conduite" data-plus="${scene.id}" data-type="noir">Décrire le noir</button>`}</p>`}
-    </section>`)}`;
+  if (!ls.length) return html`${enTete(c, 'conduite', '')}${vide('Ajoutez d’abord une scène.')}`;
+  return html`${enTete(c, 'conduite', 'Vu du public, jardin est à gauche et cour à droite. Les noirs et les changements de décor vont dans « Fin ».', html`<button class="plein" data-action="noter">Ajouter une note</button>`)}
+    ${L.conduiteParScene(ls, lc).map(({ scene, textes }) => html`<article class="libre">${nomScene(scene)}<div>${textes.map((x) => html`<div class="moment"><h4>${x.titre}</h4>${bloc(c, x.texte)}
+      <button data-action="rediger" data-col="conduite" data-id="${L.idConduite(scene.id, x.moment)}" aria-label="Modifier, ${scene.nom}, ${x.titre}">Modifier</button></div>`)}</div>
+      ${textes.length < L.MOMENTS.length && html`<button data-action="noter" data-id="${scene.id}" aria-label="Ajouter une note, ${scene.nom}">Ajouter</button>`}</article>`)}`;
 }

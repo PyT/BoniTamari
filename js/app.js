@@ -3,6 +3,7 @@ import { html } from './html.js';
 import * as L from './logique.js';
 import { ouvrirMagasin, nouvelId } from './magasin.js';
 import { SCHEMAS } from './schemas.js';
+import { brancher, editeur } from './editeur.js';
 import * as V from './vues.js';
 import { DOCUMENTS, DOCUMENT_DE, TABLEURS, documentImprime, orientation, tableur } from './impression.js';
 
@@ -24,7 +25,7 @@ let magasin;
 let recu = false;
 
 // ---------- Affichage ----------
-const dessins = { distribution: V.distribution, scenes: V.scenes, repeter: V.repeter, calendrier: V.calendrier, accessoires: V.accessoires, decors: V.decors, conduite: V.conduite };
+const dessins = { distribution: V.distribution, scenes: V.scenes, repeter: V.repeter, calendrier: V.calendrier, accessoires: V.accessoires, conduite: V.conduite };
 
 /** Redessine des parties en gardant le focus clavier et le défilement des tableaux. */
 function dessiner(...parties) {
@@ -103,9 +104,10 @@ async function ecrire(operations, texte = 'Enregistré') {
 }
 
 function recevoir(donnees, journal) {
-  for (const col of L.COLLECTIONS) c.donnees[col] = [...(donnees[col] ?? [])].sort(L.parOrdre);
+  for (const col of L.COLLECTIONS) c.donnees[col] = (donnees[col] ?? []).filter((d) => !L.TEXTES.includes(col) || L.estTexte(d)).sort(L.parOrdre);
   c.piece = c.donnees.piece.find((p) => p.id === 'piece') ?? {};
-  c.journal = journal;
+  // Le journal peut encore citer les listes d'avant le texte libre.
+  c.journal = journal.filter((j) => L.COLLECTIONS.includes(j.col) && (!L.TEXTES.includes(j.col) || L.estTexte(j.apres ?? j.avant)));
   const ids = c.donnees.comediens.map((d) => d.id);
   // Au premier affichage, tout le monde est coché.
   if (c.presents === null && ids.length) c.presents = ids;
@@ -133,7 +135,6 @@ function champ(def, v, d) {
     case 'long': return boite(html`<textarea id="${id}" name="${def.nom}" rows="4" aria-describedby="${lien}">${v}</textarea>`);
     case 'liste': return boite(html`<textarea id="${id}" name="${def.nom}" rows="3" aria-describedby="${lien}">${(v ?? []).join('\n')}</textarea>`);
     case 'choix': return boite(html`<select id="${id}" name="${def.nom}">${def.options.map(([cle, t]) => html`<option value="${cle}" ${String(v ?? '') === cle ? 'selected' : ''}>${t}</option>`)}</select>`);
-    case 'scene': return boite(html`<select id="${id}" name="${def.nom}">${c.donnees.scenes.map((s) => html`<option value="${s.id}" ${v === s.id ? 'selected' : ''}>${s.nom}</option>`)}</select>`);
     case 'comediens': return boite(cases(c.donnees.comediens, (x) => x.nom), true);
     case 'scenes': return boite(cases(c.donnees.scenes, (x) => (d.proposees?.includes(x.id) ? html`${x.nom} <em>jouable</em>` : x.nom)), true);
     case 'case': return html`<label class="case seule" data-champ="${def.nom}"><input type="checkbox" name="${def.nom}" ${v ? 'checked' : ''}> ${def.titre}</label>`;
@@ -212,10 +213,10 @@ async function enregistrerFormulaire() {
 /** Supprime un élément et retire les liens vers lui dans les autres. */
 function operationsSuppression(col, id) {
   const ops = [{ col, id, donnees: null }];
-  const liens = { comediens: ['parlent', 'muets', 'groupe', 'presents', 'qui'], scenes: ['scenes'] }[col] ?? [];
+  const liens = { comediens: ['parlent', 'muets', 'groupe', 'presents'], scenes: ['scenes'] }[col] ?? [];
   for (const autre of L.COLLECTIONS) {
     for (const d of c.donnees[autre]) {
-      if (col === 'scenes' && autre === 'conduite' && d.scene === id) { ops.push({ col: autre, id: d.id, donnees: null }); continue; }
+      if (col === 'scenes' && L.TEXTES.includes(autre) && d.scene === id) { ops.push({ col: autre, id: d.id, donnees: null }); continue; }
       const touches = liens.filter((l) => Array.isArray(d[l]) && d[l].includes(id));
       if (touches.length) ops.push({ col: autre, id: d.id, donnees: { ...d, ...Object.fromEntries(touches.map((l) => [l, d[l].filter((x) => x !== id)])) } });
     }
@@ -224,8 +225,7 @@ function operationsSuppression(col, id) {
 }
 
 function deplacer(col, id, sens) {
-  const memeSerie = (d) => col !== 'conduite' || (d.scene === trouver(col, id).scene && !L.TRANSITIONS.includes(d.type));
-  const l = c.donnees[col].filter(memeSerie);
+  const l = c.donnees[col];
   const i = l.findIndex((d) => d.id === id);
   if (!l[i + sens]) return undefined;
   const nouveau = [...l];
@@ -236,14 +236,106 @@ function deplacer(col, id, sens) {
   return ecrire(nouveau.map((d, k) => ({ col, id: d.id, donnees: { ...d, ordre: rangs[k] } })).filter((op) => op.donnees.ordre !== trouver(col, op.id).ordre), 'Déplacé');
 }
 
+// ---------- Texte libre : accessoires et conduite ----------
+const redaction = $('#redaction');
+let texteOuvert = null; // { col, id, scene, moment, base, empreinte, zone, insiste, quitte }
+const nomDeScene = (id) => c.donnees.scenes.find((s) => s.id === id)?.nom ?? 'Scène supprimée';
+const nomDeMoment = (m) => L.MOMENTS.find(([cle]) => cle === m)?.[1].toLowerCase();
+const titreTexte = (d) => [nomDeScene(d.scene), nomDeMoment(d.moment)].filter(Boolean).join(', ');
+
+function ouvrirRedaction(titre, choix = '') {
+  redaction.innerHTML = html`<form method="dialog"><h2>${titre}</h2>${choix}${editeur(titre)}
+    <p class="erreur" role="alert" hidden></p>
+    <div class="actions"><button class="plein" type="submit">Enregistrer</button><button type="button" data-action="fermer-redaction">Annuler</button></div></form>`.toString();
+  texteOuvert = { zone: brancher(redaction) };
+}
+/** Charge le texte visé dans l'éditeur. */
+function viserTexte(col, scene, moment) {
+  const id = moment ? L.idConduite(scene, moment) : scene;
+  const d = trouver(col, id);
+  Object.assign(texteOuvert, { col, id, scene, moment, base: d?.texte ?? '', empreinte: empreinte(d), insiste: false });
+  texteOuvert.zone.ecrire(texteOuvert.base);
+  texteOuvert.lu = texteOuvert.zone.lire();
+}
+const texteModifie = () => texteOuvert.zone.lire() !== texteOuvert.lu;
+
+function rediger(col, id) {
+  const d = trouver(col, id);
+  const [scene, moment] = col === 'conduite' ? [d.scene, d.moment] : [id];
+  ouvrirRedaction(col === 'conduite' ? titreTexte(d) : `Accessoires, ${nomDeScene(id)}`);
+  viserTexte(col, scene, moment);
+  redaction.showModal();
+  texteOuvert.zone.viser();
+}
+/** Nouvelle note de conduite : on choisit la scène et le moment. */
+function noter(sceneChoisie) {
+  const scene = sceneChoisie || c.donnees.scenes[0].id;
+  const pris = L.conduiteParScene(c.donnees.scenes, c.donnees.conduite).find((b) => b.scene.id === scene).textes.map((x) => x.moment);
+  const moment = (sceneChoisie && L.MOMENTS.find(([m]) => !pris.includes(m))?.[0]) || 'debut';
+  ouvrirRedaction('Note de conduite', html`<div class="visee"><div class="champ"><label for="note-scene">Scène</label><select id="note-scene">${c.donnees.scenes.map((s) => html`<option value="${s.id}" ${s.id === scene ? 'selected' : ''}>${s.nom}</option>`)}</select></div>
+    <fieldset><legend>Moment</legend><div class="choix">${L.MOMENTS.map(([m, t]) => html`<label class="case"><input type="radio" name="note-moment" value="${m}" ${m === moment ? 'checked' : ''}> ${t}</label>`)}</div></fieldset></div>`);
+  viserTexte('conduite', scene, moment);
+  redaction.showModal();
+  if (sceneChoisie) texteOuvert.zone.viser();
+}
+/** Change la scène ou le moment sans perdre ce qui est déjà écrit. */
+function changerVisee() {
+  const scene = $('#note-scene').value;
+  const moment = $('[name=note-moment]:checked', redaction).value;
+  const saisie = texteModifie() ? texteOuvert.zone.lire() : '';
+  if (saisie && texteOuvert.base) {
+    // Le texte ouvert existait déjà : on ne le recopie pas ailleurs.
+    $('#note-scene').value = texteOuvert.scene;
+    $(`[name=note-moment][value=${texteOuvert.moment}]`, redaction).checked = true;
+    avertir('Enregistrez d’abord cette note, puis ajoutez-en une autre.');
+    return;
+  }
+  viserTexte('conduite', scene, moment);
+  // La saisie en cours s'ajoute à la suite du texte déjà enregistré à cet endroit.
+  if (saisie) texteOuvert.zone.ecrire([texteOuvert.base, saisie].filter(Boolean).join('\n'));
+}
+function avertir(texte) {
+  const p = $('.erreur', redaction);
+  p.textContent = texte;
+  p.hidden = false;
+}
+async function enregistrerTexte() {
+  const { col, id, scene, moment } = texteOuvert;
+  const texte = texteOuvert.zone.lire();
+  if (!texteModifie()) { redaction.close(); return; }
+  if (!texteOuvert.insiste && empreinte(trouver(col, id)) !== texteOuvert.empreinte) {
+    texteOuvert.insiste = true;
+    avertir('Quelqu’un a modifié ce texte pendant votre saisie. Enregistrez encore pour remplacer sa version, ou annulez pour la voir.');
+    return;
+  }
+  const bouton = $('[type=submit]', redaction);
+  bouton.disabled = true;
+  // Un texte vidé disparaît. En cas d'échec, la fenêtre reste ouverte avec la saisie.
+  const ok = await ecrire([{ col, id, donnees: texte ? { id, scene, ...(moment && { moment }), texte } : null }]);
+  bouton.disabled = false;
+  if (ok) redaction.close();
+}
+function fermerRedaction() {
+  if (texteModifie() && !texteOuvert.quitte) {
+    texteOuvert.quitte = true;
+    $('[data-action=fermer-redaction]', redaction).textContent = 'Abandonner mon texte';
+    avertir('Votre texte n’est pas enregistré.');
+    return;
+  }
+  redaction.close();
+}
+redaction.addEventListener('submit', (e) => { e.preventDefault(); enregistrerTexte(); });
+redaction.addEventListener('cancel', (e) => { e.preventDefault(); fermerRedaction(); });
+redaction.addEventListener('change', (e) => { if (e.target.closest('.visee')) changerVisee(); });
+
 // ---------- Journal, impression, fichiers ----------
-const NOMS = { piece: 'La pièce', comediens: 'Comédien', scenes: 'Scène', cours: 'Cours', accessoires: 'Accessoire', decors: 'Décor', conduite: 'Conduite' };
+const NOMS = { piece: 'La pièce', comediens: 'Comédien', scenes: 'Scène', cours: 'Cours', accessoires: 'Accessoires', conduite: 'Conduite' };
 function ouvrirJournal() {
   const quand = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const d = $('#journal');
   d.innerHTML = html`<h2>Dernières modifications</h2>${c.journal.length ? html`<ul class="journal">${c.journal.map((j) => {
     const x = j.apres ?? j.avant ?? {};
-    const nom = j.col === 'cours' ? L.formater(j.id) : x.nom || x.action || x.repere || '';
+    const nom = j.col === 'cours' ? L.formater(j.id) : L.TEXTES.includes(j.col) ? titreTexte(x) : x.nom || '';
     return html`<li><div><strong>${NOMS[j.col]}${nom && ` : ${nom}`}</strong><span class="doux">${j.avant ? (j.apres ? 'modifié' : 'supprimé') : 'ajouté'}${j.par && ` par ${j.par}`}, ${quand.format(j.le)}</span></div><button data-action="annuler-modif" data-id="${j.cle}">${j.avant ? 'Remettre l’ancienne version' : 'Retirer'}</button></li>`;
   })}</ul>` : html`<p>Aucune modification.</p>`}<div class="actions"><button data-action="fermer">Fermer</button></div>`.toString();
   if (!d.open) d.showModal();
@@ -301,7 +393,10 @@ function importer() {
 const actions = {
   edition: ({ id }) => { const avant = c.edition; c.edition = avant === id ? null : id; dessiner(...new Set([id, avant].filter((x) => x && dessins[x]))); },
   modifier: ({ col, id }) => ouvrirFormulaire(col, id),
-  ajouter: ({ col, plus, type }) => ouvrirFormulaire(col, nouvelId(), { ...(col === 'conduite' ? { scene: plus, type: type || 'entree' } : {}) }),
+  ajouter: ({ col }) => ouvrirFormulaire(col, nouvelId()),
+  rediger: ({ col, id }) => rediger(col, id),
+  noter: ({ id }) => noter(id),
+  'fermer-redaction': fermerRedaction,
   monter: ({ col, id }) => deplacer(col, id, -1),
   descendre: ({ col, id }) => deplacer(col, id, 1),
   suivre: ({ id }) => { c.focus = c.focus === id ? null : id; dessiner(); },

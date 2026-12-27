@@ -1,6 +1,6 @@
 # Site de la troupe
 
-Une page pour préparer la pièce : distribution, scènes, simulateur de répétition, calendrier, accessoires, décors et conduite. Le site est statique ; les données sont dans Firebase.
+Une page pour préparer la pièce : distribution, scènes, simulateur de répétition, calendrier, accessoires et conduite. Le site est statique ; les données sont dans Firebase.
 
 **Ce dépôt est public.** N'y mettez ni sauvegarde, ni texte de la pièce, ni mot de passe. Les noms et la conduite restent dans Firebase.
 

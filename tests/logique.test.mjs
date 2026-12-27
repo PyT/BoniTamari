@@ -64,19 +64,15 @@ test('dates', () => {
   assert.equal(g[0][4], '2027-01-01');
   assert.equal(g.flat().filter(Boolean).length, 31);
 });
-test('signale les entrées et sorties incohérentes', () => {
-  const sc = [s('a', 1, []), s('b', 2, [])];
-  const l = (id, ordre, type, cote, scene = 'a') => ({ id, scene, ordre, type, cote, qui: ['x'] });
-  const p = (lignes) => L.incoherences(sc, lignes).map((i) => i.ligne);
-  assert.deepEqual(p([l('1', 1, 'sortie', 'cour')]), ['1']);
-  assert.deepEqual(p([l('1', 1, 'entree', 'cour'), l('2', 2, 'entree', 'cour')]), ['2']);
-  assert.deepEqual(p([l('1', 1, 'entree', 'cour'), l('2', 2, 'sortie', 'cour'), l('3', 3, 'entree', 'jardin')]), ['3']);
-  assert.deepEqual(p([l('1', 1, 'entree', 'cour'), l('2', 2, 'sortie', 'cour'), l('3', 3, 'entree', 'cour')]), []);
-  assert.deepEqual(p([l('n', 9, 'noir'), l('2', 1, 'sortie', 'cour', 'b')]), []);
+test('conduite par scène et par moment', () => {
+  const d = (scene, moment) => ({ id: L.idConduite(scene, moment), scene, moment, texte: `- ${moment}` });
+  const r = L.conduiteParScene([s('b', 2), s('a', 1)], [d('a', 'fin'), d('a', 'debut'), { id: 'x', scene: 'a', type: 'noir' }]);
+  assert.deepEqual(r.map((b) => [b.scene.id, b.textes.map((x) => x.titre)]), [['a', ['Début', 'Fin']], ['b', []]]);
 });
-test('numérote les noirs à la fin de leur scène', () => {
-  const lignes = [{ id: 'n', scene: 'a', type: 'noir', ordre: 0 }, { id: 'l', scene: 'a', type: 'entree', ordre: 5 }, { id: 'm', scene: 'b', type: 'entree', ordre: 1 }];
-  assert.deepEqual(L.numeroter([s('a', 1), s('b', 2)], lignes), { l: 1, n: 2, m: 3 });
+test('ignore les anciennes listes d’une sauvegarde', () => {
+  const r = L.lireSauvegarde('{"format":"bonitamari-1","donnees":{"decors":[{"id":"d"}],"accessoires":[{"id":"a","nom":"x"},{"id":"s","scene":"s","texte":"- y"}]}}');
+  assert.deepEqual(r.accessoires.map((d) => d.id), ['s']);
+  assert.equal(r.decors, undefined);
 });
 test('CSV sûr et lisible par Excel', () => {
   assert.equal(L.csv(['a', 'b'], [['x;y', '=1+1'], ['d"e', null]]), '\uFEFFa;b\r\n"x;y";\'=1+1\r\n"d""e";');
